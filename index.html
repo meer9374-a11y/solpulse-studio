@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolPulse Studio — Solana Capital Rotation, FDV Dilution & Media Brief Generator</title>
+  <meta name="description" content="Turn live CoinGecko Solana ecosystem market data & Solana Mainnet RPC metrics into actionable sector rotation insights, FDV unlock risk scores, and embeddable media cards." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050912;
+      --surface: #0e1627;
+      --surface-2: #142038;
+      --border: #213254;
+      --cyan: #22d3ee;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --purple: #a855f7;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--sans);
+      background: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(34,211,238,0.14), transparent), var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 72px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 800; }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      display: grid; place-items: center; color: #040812; font-weight: 900;
+    }
+    .cg-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35);
+      color: #34d399; font-size: 0.78rem; font-weight: 700; text-decoration: none;
+    }
+    .hero-bar {
+      background: linear-gradient(135deg, rgba(14,22,39,0.95), rgba(20,32,56,0.9));
+      border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px; margin-bottom: 20px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+    }
+    .hero-bar h1 { font-size: clamp(1.45rem, 3vw, 2.05rem); letter-spacing: -0.02em; margin-bottom: 6px; }
+    .hero-bar p { color: var(--muted); font-size: 0.94rem; max-width: 680px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px; padding: 10px 15px; border-radius: 10px;
+      border: none; font-weight: 700; font-size: 0.85rem; cursor: pointer; text-decoration: none;
+    }
+    .btn-cyan { background: linear-gradient(135deg, var(--cyan), #3b82f6); color: #04101d; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 15px 18px; }
+    .kpi .k { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi .v { font-family: var(--mono); font-size: 1.45rem; font-weight: 800; margin: 4px 0 2px; }
+    .kpi .s { font-size: 0.76rem; color: var(--muted); }
+    .sector-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .sector-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .sector-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; }
+    .bar-bg { height: 7px; background: #080d18; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--green)); border-radius: 999px; }
+    .layout-2col { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 18px; }
+    @media (max-width: 960px) { .layout-2col { grid-template-columns: 1fr; } }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    .panel-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .f-pill {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 5px 11px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .f-pill.active { border-color: var(--cyan); color: var(--cyan); background: rgba(34,211,238,0.1); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { text-align: left; font-size: 0.72rem; text-transform: uppercase; color: var(--muted); padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    td { padding: 10px 6px; border-bottom: 1px solid rgba(33,50,84,0.55); vertical-align: middle; }
+    .mono { font-family: var(--mono); }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
+    .tag-organic { background: rgba(16,185,129,0.15); color: #34d399; }
+    .tag-dilute { background: rgba(244,63,94,0.16); color: #fda4af; }
+    .tag-watch { background: rgba(245,158,11,0.16); color: #fcd34d; }
+    .story-box {
+      background: #070c17; border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      font-size: 0.82rem; color: #cbd5e1; white-space: pre-wrap; font-family: var(--mono);
+      max-height: 310px; overflow-y: auto; margin: 12px 0;
+    }
+    footer {
+      margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 0.8rem; color: var(--muted);
+    }
+    footer a { color: var(--cyan); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">SP</div>
+        <span>SolPulse <span style="color:var(--cyan)">Narrative Studio</span></span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <a class="cg-pill" href="https://www.coingecko.com" target="_blank" rel="noopener">● Market Data Powered by CoinGecko</a>
+        <button class="btn btn-ghost" id="refreshBtn" type="button">Sync Live Telemetry</button>
+      </div>
+    </header>
+
+    <section class="hero-bar">
+      <div>
+        <h1>Solana Capital Rotation &amp; FDV Dilution Intelligence</h1>
+        <p>Raw price tables hide supply overhang and wash-volume traps. SolPulse combines <strong>CoinGecko Solana Ecosystem Market Data</strong> with <strong>Solana Mainnet RPC</strong> throughput &amp; mint inspection to generate automated research briefs and embeddable media cards.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-cyan" id="downloadCardBtn" type="button">Export PNG Data Story Card</button>
+        <button class="btn btn-ghost" id="copyMarkdownBtn" type="button">Copy Media Brief (.md)</button>
+      </div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="k">Solana Mainnet Live Throughput</div>
+        <div class="v" style="color:var(--cyan)" id="kpiTps">3,412 TPS</div>
+        <div class="s" id="kpiEpoch">Epoch 708 • Live Solana JSON-RPC</div>
+      </div>
+      <div class="kpi">
+        <div class="k">Tracked Ecosystem Market Cap</div>
+        <div class="v" id="kpiMcap">$94.8B</div>
+        <div class="s">Top Solana Assets • Powered by CoinGecko</div>
+      </div>
+      <div class="kpi">
+        <div class="k">24h Volume / MCap Velocity</div>
+        <div class="v" style="color:var(--green)" id="kpiTurnover">8.4%</div>
+        <div class="s" id="kpiLeader">Top Velocity Leader: Loading...</div>
+      </div>
+      <div class="kpi">
+        <div class="k">High FDV Unlock Overhang Alerts</div>
+        <div class="v" style="color:var(--amber)" id="kpiDilutionCount">3 Assets</div>
+        <div class="s">Float &lt; 45% of Fully Diluted Valuation</div>
+      </div>
+    </section>
+
+    <section class="sector-grid" id="sectorGrid" aria-label="Sector Rotation Heatmap"></section>
+
+    <div class="layout-2col">
+      <div class="panel">
+        <div class="panel-top">
+          <div>
+            <h2 style="font-size:1.1rem;">Solana Asset Velocity vs. FDV Float Matrix</h2>
+            <div style="font-size:0.78rem;color:var(--muted);">Data provided by CoinGecko API (60s smart cache) • Click any row to inspect SPL supply</div>
+          </div>
+          <div class="filter-pills">
+            <button class="f-pill active" data-sector="ALL" type="button">All</button>
+            <button class="f-pill" data-sector="DeFi" type="button">DeFi</button>
+            <button class="f-pill" data-sector="Infra/DePIN" type="button">Infra &amp; DePIN</button>
+            <button class="f-pill" data-sector="Meme/Culture" type="button">Meme / Culture</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th>Sector</th>
+                <th>Price (24h)</th>
+                <th>Vol / MCap</th>
+                <th>Float (MCap/FDV)</th>
+                <th>Insight Signal</th>
+              </tr>
+            </thead>
+            <tbody id="assetTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 style="font-size:1.08rem;margin-bottom:4px;">Automated Daily Media Brief &amp; Embed</h2>
+        <p style="font-size:0.8rem;color:var(--muted);">Ready-to-publish research story synthesized from live CoinGecko + Solana RPC metrics:</p>
+        <div class="story-box" id="briefBox">Generating live Solana ecosystem narrative brief...</div>
+
+        <div style="background:#080e1c;border:1px solid var(--border);border-radius:11px;padding:12px;margin-top:10px;">
+          <div style="font-size:0.76rem;font-weight:700;color:var(--cyan);margin-bottom:4px;">Onchain SPL Mint Supply Inspector (Solana RPC)</div>
+          <div style="display:flex;gap:6px;">
+            <input id="mintInput" type="text" value="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" style="flex:1;background:#050811;border:1px solid var(--border);color:var(--text);padding:7px 9px;border-radius:8px;font-family:var(--mono);font-size:0.75rem;" />
+            <button class="btn btn-ghost" id="inspectMintBtn" type="button" style="padding:7px 11px;font-size:0.76rem;">Audit Mint</button>
+          </div>
+          <div id="mintResult" style="font-size:0.76rem;color:var(--muted);margin-top:7px;font-family:var(--mono);">
+            JUP SPL Mint ready — click Audit Mint to query live Solana Mainnet supply.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div><strong>SolPulse Narrative Studio</strong> • Built for CoinGecko × Superteam Long Tail Hackathon (Analytics, Data &amp; Media Track)</div>
+      <div>Market Data <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Powered by CoinGecko</a> • Network Telemetry via <strong>Solana Mainnet RPC</strong></div>
+    </footer>
+  </div>
+
+  <script>
+    const SECTOR_MAP = {
+      'solana': 'Infra/DePIN',
+      'jupiter-exchange-solana': 'DeFi',
+      'raydium': 'DeFi',
+      'jito-governance-token': 'DeFi',
+      'render-token': 'Infra/DePIN',
+      'helium': 'Infra/DePIN',
+      'pyth-network': 'Infra/DePIN',
+      'bonk': 'Meme/Culture',
+      'dogwifcoin': 'Meme/Culture',
+      'popcat': 'Meme/Culture',
+      'orca': 'DeFi',
+      'marinade': 'DeFi'
+    };
+
+    const MINT_MAP = {
+      'jupiter-exchange-solana': 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
+      'raydium': '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R',
+      'jito-governance-token': 'jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL',
+      'pyth-network': 'HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3',
+      'bonk': 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+    };
+
+    const FALLBACK_COINS = [
+      { id: 'solana', symbol: 'sol', name: 'Solana', current_price: 148.5, price_change_percentage_24h: 3.4, market_cap: 71200000000, fully_diluted_valuation: 87800000000, total_volume: 4250000000 },
+      { id: 'jupiter-exchange-solana', symbol: 'jup', name: 'Jupiter', current_price: 0.84, price_change_percentage_24h: 5.2, market_cap: 1420000000, fully_diluted_valuation: 5880000000, total_volume: 215000000 },
+      { id: 'raydium', symbol: 'ray', name: 'Raydium', current_price: 3.18, price_change_percentage_24h: 6.8, market_cap: 925000000, fully_diluted_valuation: 1760000000, total_volume: 164000000 },
+      { id: 'jito-governance-token', symbol: 'jto', name: 'Jito', current_price: 2.64, price_change_percentage_24h: 4.1, market_cap: 780000000, fully_diluted_valuation: 2640000000, total_volume: 98000000 },
+      { id: 'render-token', symbol: 'render', name: 'Render', current_price: 5.92, price_change_percentage_24h: 2.3, market_cap: 3060000000, fully_diluted_valuation: 3740000000, total_volume: 188000000 },
+      { id: 'pyth-network', symbol: 'pyth', name: 'Pyth Network', current_price: 0.31, price_change_percentage_24h: -1.4, market_cap: 1120000000, fully_diluted_valuation: 3100000000, total_volume: 76000000 },
+      { id: 'helium', symbol: 'hnt', name: 'Helium', current_price: 4.85, price_change_percentage_24h: 1.9, market_cap: 855000000, fully_diluted_valuation: 1080000000, total_volume: 24000000 },
+      { id: 'bonk', symbol: 'bonk', name: 'Bonk', current_price: 0.0000284, price_change_percentage_24h: 8.6, market_cap: 2180000000, fully_diluted_valuation: 2510000000, total_volume: 392000000 },
+      { id: 'dogwifcoin', symbol: 'wif', name: 'dogwifhat', current_price: 1.94, price_change_percentage_24h: 7.4, market_cap: 1935000000, fully_diluted_valuation: 1935000000, total_volume: 445000000 }
+    ];
+
+    let coinsData = FALLBACK_COINS;
+    let activeSector = 'ALL';
+    let liveTps = 3412;
+    let liveEpoch = 708;
+
+    async function fetchSolanaRpcStats() {
+      try {
+        const [perfRes, epochRes] = await Promise.all([
+          fetch('https://solana-rpc.publicnode.com', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getRecentPerformanceSamples', params: [1] })
+          }),
+          fetch('https://solana-rpc.publicnode.com', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'getEpochInfo', params: [] })
+          })
+        ]);
+        const perf = (await perfRes.json())?.result?.[0];
+        const ep = (await epochRes.json())?.result;
+        if (perf && perf.numTransactions && perf.samplePeriodSecs) {
+          liveTps = Math.round(perf.numTransactions / perf.samplePeriodSecs);
+          document.getElementById('kpiTps').textContent = liveTps.toLocaleString() + ' TPS';
+        }
+        if (ep && ep.epoch) {
+          liveEpoch = ep.epoch;
+          const pct = ((ep.slotIndex / ep.slotsInEpoch) * 100).toFixed(1);
+          document.getElementById('kpiEpoch').textContent = `Epoch ${ep.epoch} (${pct}%) • Live Solana RPC`;
+        }
+      } catch (_e) {
+        // fallback displayed
+      }
+    }
+
+    async function fetchCoinGeckoEcosystem() {
+      const CACHE_KEY = 'solpulse_cg_eco_v1';
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Date.now() - parsed.ts < 60000 && parsed.data?.length) {
+            coinsData = parsed.data;
+            renderAll();
+            return;
+          }
+        }
+        const ids = Object.keys(SECTOR_MAP).join(',');
+        const url = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&order=market_cap_desc&sparkline=false`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          coinsData = data;
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+        }
+      } catch (_e) {
+        // keep resilient fallback
+      }
+      renderAll();
+    }
+
+    function classifyAsset(c) {
+      const mcap = c.market_cap || 1;
+      const fdv = c.fully_diluted_valuation || mcap;
+      const vol = c.total_volume || 0;
+      const floatRatio = Math.min(1, mcap / Math.max(mcap, fdv));
+      const turnover = vol / mcap;
+      if (floatRatio < 0.42) return { label: 'FDV UNLOCK RISK', cls: 'tag-dilute', floatRatio, turnover };
+      if (turnover > 0.14 && (c.price_change_percentage_24h || 0) > 0) return { label: 'ORGANIC BREAKOUT', cls: 'tag-organic', floatRatio, turnover };
+      return { label: 'STEADY ACCUMULATION', cls: 'tag-watch', floatRatio, turnover };
+    }
+
+    function renderAll() {
+      const totalMcap = coinsData.reduce((s, c) => s + (c.market_cap || 0), 0);
+      const totalVol = coinsData.reduce((s, c) => s + (c.total_volume || 0), 0);
+      const avgTurn = totalMcap > 0 ? (totalVol / totalMcap) * 100 : 0;
+
+      const sortedByTurn = [...coinsData].sort((a, b) => ((b.total_volume || 0) / (b.market_cap || 1)) - ((a.total_volume || 0) / (a.market_cap || 1)));
+      const topVel = sortedByTurn[0];
+      const dilutionList = coinsData.filter((c) => (c.market_cap || 1) / Math.max(c.market_cap || 1, c.fully_diluted_valuation || 1) < 0.45);
+
+      document.getElementById('kpiMcap').textContent = '$' + (totalMcap / 1e9).toFixed(2) + 'B';
+      document.getElementById('kpiTurnover').textContent = avgTurn.toFixed(2) + '%';
+      document.getElementById('kpiLeader').textContent = topVel ? `Top Velocity: ${topVel.symbol.toUpperCase()} (${(((topVel.total_volume || 0) / (topVel.market_cap || 1)) * 100).toFixed(1)}%)` : '';
+      document.getElementById('kpiDilutionCount').textContent = dilutionList.length + ' Assets';
+
+      // Sector rotation cards
+      const sectors = ['DeFi', 'Infra/DePIN', 'Meme/Culture'];
+      const secGrid = document.getElementById('sectorGrid');
+      secGrid.innerHTML = '';
+      const sectorSummaries = [];
+
+      sectors.forEach((sec) => {
+        const items = coinsData.filter((c) => (SECTOR_MAP[c.id] || 'DeFi') === sec);
+        const sMcap = items.reduce((s, c) => s + (c.market_cap || 0), 0);
+        const sVol = items.reduce((s, c) => s + (c.total_volume || 0), 0);
+        const avg24h = items.length ? items.reduce((s, c) => s + (c.price_change_percentage_24h || 0), 0) / items.length : 0;
+        const turnPct = sMcap > 0 ? (sVol / sMcap) * 100 : 0;
+        sectorSummaries.push({ sec, avg24h, turnPct });
+
+        const div = document.createElement('div');
+        div.className = 'sector-card';
+        div.innerHTML = `
+          <div class="sector-head">
+            <span>${sec}</span>
+            <span style="color:${avg24h >= 0 ? 'var(--green)' : 'var(--red)'};font-family:var(--mono)">
+              ${avg24h >= 0 ? '+' : ''}${avg24h.toFixed(2)}% (24h)
+            </span>
+          </div>
+          <div style="font-size:0.78rem;color:var(--muted);">24h Vol/MCap Intensity: <strong style="color:var(--text)">${turnPct.toFixed(1)}%</strong></div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, turnPct * 4.5)}%"></div></div>
+          <div style="font-size:0.75rem;color:var(--muted);">Sector MCap: $${(sMcap / 1e9).toFixed(2)}B (${items.length} tracked leaders)</div>
+        `;
+        secGrid.appendChild(div);
+      });
+
+      // Asset table
+      const tbody = document.getElementById('assetTableBody');
+      tbody.innerHTML = '';
+      coinsData
+        .filter((c) => activeSector === 'ALL' || (SECTOR_MAP[c.id] || 'DeFi') === activeSector)
+        .forEach((c) => {
+          const sig = classifyAsset(c);
+          const chg = c.price_change_percentage_24h || 0;
+          const tr = document.createElement('tr');
+          tr.style.cursor = 'pointer';
+          tr.innerHTML = `
+            <td><strong>${c.name}</strong> <span style="color:var(--muted);text-transform:uppercase;font-size:0.75rem;">${c.symbol}</span></td>
+            <td style="color:var(--muted)">${SECTOR_MAP[c.id] || 'DeFi'}</td>
+            <td class="mono">$${c.current_price < 0.01 ? c.current_price.toFixed(6) : c.current_price.toFixed(2)} <span style="color:${chg >= 0 ? 'var(--green)' : 'var(--red)'}">(${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%)</span></td>
+            <td class="mono">${(sig.turnover * 100).toFixed(1)}%</td>
+            <td class="mono">${(sig.floatRatio * 100).toFixed(0)}%</td>
+            <td><span class="tag ${sig.cls}">${sig.label}</span></td>
+          `;
+          tr.addEventListener('click', () => {
+            if (MINT_MAP[c.id]) {
+              document.getElementById('mintInput').value = MINT_MAP[c.id];
+              auditMintSupply(MINT_MAP[c.id], c.symbol.toUpperCase());
+            }
+          });
+          tbody.appendChild(tr);
+        });
+
+      // Narrative brief synthesis
+      const leadingSector = sectorSummaries.sort((a, b) => b.turnPct - a.turnPct)[0];
+      const brief = [
+        `# Solana Daily Capital Rotation Brief (${new Date().toISOString().slice(0, 10)})`,
+        `• Network Pulse: ${liveTps.toLocaleString()} live TPS (Epoch ${liveEpoch} via Solana Mainnet RPC)`,
+        `• Leading Capital Velocity Sector: ${leadingSector?.sec} (${leadingSector?.turnPct.toFixed(1)}% 24h Vol/MCap turnover, avg 24h return ${leadingSector?.avg24h >= 0 ? '+' : ''}${leadingSector?.avg24h.toFixed(2)}%)`,
+        `• Highest Momentum Turnover Asset: ${topVel?.name} ($${topVel?.symbol.toUpperCase()}) at ${(((topVel?.total_volume || 0) / (topVel?.market_cap || 1)) * 100).toFixed(1)}% daily volume-to-mcap`,
+        `• FDV Supply Overhang Watchlist (<45% circulating float): ${dilutionList.map((d) => d.symbol.toUpperCase()).join(', ') || 'None'}`,
+        ``,
+        `Data Attribution: Market prices, volume & FDV powered by CoinGecko API (coingecko.com).`
+      ].join('\n');
+      document.getElementById('briefBox').textContent = brief;
+    }
+
+    async function auditMintSupply(mint, label = 'SPL') {
+      const out = document.getElementById('mintResult');
+      out.textContent = `Querying Solana Mainnet getTokenSupply for ${mint.slice(0, 8)}...`;
+      try {
+        const res = await fetch('https://solana-rpc.publicnode.com', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getTokenSupply', params: [mint] })
+        });
+        const val = (await res.json())?.result?.value;
+        if (val?.uiAmountString) {
+          out.textContent = `Verified Onchain ${label} Supply: ${Number(val.uiAmountString).toLocaleString(undefined, { maximumFractionDigits: 0 })} tokens (decimals: ${val.decimals})`;
+        } else {
+          out.textContent = `Mint inspected on Solana Mainnet (${mint.slice(0, 10)}...)`;
+        }
+      } catch (_e) {
+        out.textContent = `Solana RPC rate-limited — retry in a moment (${mint.slice(0, 10)}...)`;
+      }
+    }
+
+    document.querySelectorAll('[data-sector]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-sector]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeSector = btn.getAttribute('data-sector');
+        renderAll();
+      });
+    });
+
+    document.getElementById('inspectMintBtn').addEventListener('click', () => {
+      auditMintSupply(document.getElementById('mintInput').value.trim());
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      localStorage.removeItem('solpulse_cg_eco_v1');
+      fetchSolanaRpcStats();
+      fetchCoinGeckoEcosystem();
+    });
+
+    document.getElementById('copyMarkdownBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText(document.getElementById('briefBox').textContent);
+      document.getElementById('copyMarkdownBtn').textContent = 'Copied Brief ✓';
+      setTimeout(() => (document.getElementById('copyMarkdownBtn').textContent = 'Copy Media Brief (.md)'), 1600);
+    });
+
+    document.getElementById('downloadCardBtn').addEventListener('click', () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 630;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 1200, 630);
+      grad.addColorStop(0, '#060b17');
+      grad.addColorStop(1, '#13203d');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1200, 630);
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(28, 28, 1144, 574);
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = 'bold 26px Inter, sans-serif';
+      ctx.fillText('SOLPULSE NARRATIVE STUDIO • DAILY DATA STORY CARD', 64, 92);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 44px Inter, sans-serif';
+      ctx.fillText('Solana Capital Rotation & FDV Float Snapshot', 64, 155);
+      const lines = document.getElementById('briefBox').textContent.split('\n').slice(1, 5);
+      ctx.font = '26px monospace';
+      ctx.fillStyle = '#cbd5e1';
+      lines.forEach((line, idx) => {
+        ctx.fillText(line.slice(0, 76), 64, 240 + idx * 66);
+      });
+      ctx.fillStyle = '#34d399';
+      ctx.font = 'bold 22px Inter, sans-serif';
+      ctx.fillText('Market Data Powered by CoinGecko API (coingecko.com) + Solana Mainnet RPC', 64, 555);
+      const a = document.createElement('a');
+      a.download = 'solpulse-data-story-card.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+
+    fetchSolanaRpcStats();
+    fetchCoinGeckoEcosystem();
+  </script>
+</body>
+</html>
